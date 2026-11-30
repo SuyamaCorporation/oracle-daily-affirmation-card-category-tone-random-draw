@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>オラクル 日次アファーメーションカード</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-container { perspective:1000px; }
+  .card-flip { transition:transform 0.7s cubic-bezier(0.4,0,0.2,1); transform-style:preserve-3d; cursor:pointer; }
+  .card-flip.flipped { transform:rotateY(180deg); }
+  .card-front, .card-back { backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .card-back { transform:rotateY(180deg); position:absolute; top:0;left:0;right:0;bottom:0; }
+  .fade-in { animation:fadeIn 0.5s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+  .star { color:#fbbf24; }
+  .heart-btn { transition:transform 0.2s; }
+  .heart-btn:hover { transform:scale(1.2); }
+</style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+<div class="max-w-5xl mx-auto px-4 py-8">
+  <h1 class="text-3xl font-bold text-center mb-1 text-pink-400">オラクル アファーメーションカード</h1>
+  <p class="text-center text-gray-400 mb-6">ポジティブな言葉でを今日の一歩を踏み出そう</p>
+
+  <!-- Filters -->
+  <div class="bg-gray-800 rounded-xl p-4 mb-6">
+    <div class="flex flex-wrap gap-4 justify-center">
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">カテゴリ</label>
+        <div class="flex gap-2 flex-wrap">
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="self" class="cat-filter accent-pink-400" checked> 自己肯定
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="courage" class="cat-filter accent-orange-400" checked> 勇気
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="gratitude" class="cat-filter accent-yellow-400" checked> 感謝
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="growth" class="cat-filter accent-green-400" checked> 成長
+          </label>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">トーン</label>
+        <div class="flex gap-2 flex-wrap">
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="calm" class="tone-filter accent-blue-400" checked> 穏やか
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="strong" class="tone-filter accent-red-400" checked> 力強い
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer text-sm">
+            <input type="checkbox" value="humor" class="tone-filter accent-purple-400" checked> ユーモア
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Draw button -->
+  <div class="text-center mb-6">
+    <button onclick="drawCard()" class="px-8 py-3 bg-pink-600 hover:bg-pink-500 rounded-xl font-bold text-lg shadow-lg" aria-label="カードを引く">
+      ✨ カードを引く
+    </button>
+  </div>
+
+  <!-- Card -->
+  <div class="card-container max-w-sm mx-auto mb-8" style="height:300px;">
+    <div id="cardFlip" class="card-flip relative" style="height:300px;" onclick="flipCard()" tabindex="0" role="button" aria-label="カードをめくる" onkeydown="if(event.key==='Enter'||event.key===' ')flipCard()">
+      <div class="card-front absolute inset-0 bg-gradient-to-br from-pink-900 to-purple-900 rounded-2xl border-2 border-pink-600 flex flex-col items-center justify-center p-6">
+        <div class="text-6xl mb-4" id="cardEmoji">✨</div>
+        <div id="cardCategory" class="text-xs px-3 py-1 rounded-full bg-pink-800 text-pink-200 mb-2"></div>
+        <div id="cardTone" class="text-xs text-gray-400"></div>
+        <p class="text-gray-400 text-sm mt-4">クリックしてめくる</p>
+      </div>
+      <div class="card-back absolute inset-0 rounded-2xl border-2 flex flex-col items-center justify-center p-6" id="cardBack">
+        <div id="cardText" class="text-xl font-bold text-center leading-relaxed text-white mb-4"></div>
+        <div id="cardSubText" class="text-sm text-gray-300 text-center italic"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card controls -->
+  <div class="flex justify-center gap-4 mb-8">
+    <button onclick="toggleFavorite()" id="favBtn" class="heart-btn px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg" aria-label="お気に入り">♡ お気に入り</button>
+    <button onclick="drawCard()" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg" aria-label="次のカード">▶ 次のカード</button>
+  </div>
+
+  <!-- Today's card -->
+  <div id="todayCard" class="hidden max-w-sm mx-auto bg-gray-800 rounded-xl p-4 mb-6 border border-yellow-700">
+    <div class="text-xs text-yellow-500 mb-2">📅 今日のカード</div>
+    <div id="todayText" class="text-sm text-gray-200"></div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Favorites -->
+    <div>
+      <h3 class="font-bold text-pink-400 mb-3">❤️ お気に入り (<span id="favCount">0</span>)</h3>
+      <div id="favList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+    </div>
+    <!-- History -->
+    <div>
+      <h3 class="font-bold text-purple-400 mb-3">📅 履歴</h3>
+      <div id="historyList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CARDS = [
+  // 自己肯定 × 穏やか
+  {id:1,cat:'self',tone:'calm',text:'私はこのままで十分な価値がある。',sub:'今日も自分を優しく労おう。',emoji:'🌸',bg:'from-pink-800 to-rose-900'},
+  {id:2,cat:'self',tone:'calm',text:'私の感じることはすべて正当だ。',sub:'感情は大切なメッセージを運んでいる。',emoji:'💗',bg:'from-rose-800 to-pink-900'},
+  {id:3,cat:'self',tone:'calm',text:'私は安全に、ゆっくりと成長できる。',sub:'急ぐ必要はない。自分のペースで。',emoji:'🌱',bg:'from-green-800 to-teal-900'},
+  {id:4,cat:'self',tone:'calm',text:'私は愛される存在だ。',sub:'まず自分を愛することから始まる。',emoji:'💝',bg:'from-pink-800 to-purple-900'},
+  {id:5,cat:'self',tone:'calm',text:'今の私で完璧だ。',sub:'欠点も含めて、すべてが私をつくっている。',emoji:'✨',bg:'from-indigo-800 to-purple-900'},
+  {id:6,cat:'self',tone:'calm',text:'私は自分自身の最良の友だ。',sub:'自分を大切にすることは我慢ではなく知恵。',emoji:'🤝',bg:'from-blue-800 to-indigo-900'},
+  {id:7,cat:'self',tone:'calm',text:'私の存在そのものに意味がある。',sub:'何かを成し遂げなくても、今日も価値がある。',emoji:'🌟',bg:'from-yellow-800 to-orange-900'},
+  {id:8,cat:'self',tone:'calm',text:'私は過去から学び、未来へ進める。',sub:'昨日の失敗は今日の知恵になった。',emoji:'🦋',bg:'from-teal-800 to-cyan-900'},
+  // 自己肯定 × 力強い
+  {id:9,cat:'self',tone:'strong',text:'私には乗り越えられない壁はない。',sub:'今まで全ての困難を乗り越えてきた。',emoji:'💪',bg:'from-red-800 to-orange-900'},
+  {id:10,cat:'self',tone:'strong',text:'私は自分の力を信頼する。',sub:'内なる強さはいつもここにある。',emoji:'🔥',bg:'from-orange-800 to-red-900'},
+  {id:11,cat:'self',tone:'strong',text:'私は自分の価値を知っている。',sub:'誰かの評価に左右されない。',emoji:'👑',bg:'from-yellow-800 to-amber-900'},
+  {id:12,cat:'self',tone:'strong',text:'私は今日も最善を尽くす。',sub:'完璧でなくても、全力でいい。',emoji:'⚡',bg:'from-blue-800 to-indigo-900'},
+  // 自己肯定 × ユーモア
+  {id:13,cat:'self',tone:'humor',text:'私の欠点は個性という名の宝物だ。',sub:'みんな同じだったらつまらない。',emoji:'🎭',bg:'from-purple-800 to-violet-900'},
+  {id:14,cat:'self',tone:'humor',text:'昨日の失敗は今日の笑い話になる。',sub:'数年後には武勇伝かもしれない。',emoji:'😄',bg:'from-orange-800 to-yellow-900'},
+  {id:15,cat:'self',tone:'humor',text:'私はプロレベルで自分を愛している。',sub:'それって実はすごいスキルだ。',emoji:'🏆',bg:'from-gold-800 to-yellow-900'},
+  // 勇気 × 穏やか
+  {id:16,cat:'courage',tone:'calm',text:'一歩踏み出すだけでいい。',sub:'大きなジャンプではなく、小さな一歩。',emoji:'👣',bg:'from-blue-800 to-cyan-900'},
+  {id:17,cat:'courage',tone:'calm',text:'不安は新しい可能性のサインだ。',sub:'ドキドキするのは成長の証。',emoji:'🌊',bg:'from-cyan-800 to-blue-900'},
+  {id:18,cat:'courage',tone:'calm',text:'失敗しても、また立ち上がれる。',sub:'転ぶことを恐れず、歩き続けよう。',emoji:'🌅',bg:'from-orange-800 to-pink-900'},
+  {id:19,cat:'courage',tone:'calm',text:'私には選択する自由がある。',sub:'どの道を選んでも、前に進んでいる。',emoji:'🗺️',bg:'from-green-800 to-teal-900'},
+  {id:20,cat:'courage',tone:'calm',text:'今日できる小さなことをする。',sub:'積み重ねが大きな変化を生む。',emoji:'🌿',bg:'from-emerald-800 to-green-900'},
+  {id:21,cat:'courage',tone:'calm',text:'未知はチャンスでもある。',sub:'知らないから、何でも可能性がある。',emoji:'🌙',bg:'from-indigo-800 to-violet-900'},
+  // 勇気 × 力強い
+  {id:22,cat:'courage',tone:'strong',text:'私は恐れを感じながらも進む。',sub:'勇気とは恐れのないことではない。',emoji:'⚔️',bg:'from-red-800 to-rose-900'},
+  {id:23,cat:'courage',tone:'strong',text:'今日は昨日よりも大胆に行動する。',sub:'コンフォートゾーンの外に成長がある。',emoji:'🚀',bg:'from-indigo-800 to-blue-900'},
+  {id:24,cat:'courage',tone:'strong',text:'私は自分の声を上げる。',sub:'あなたの意見は価値がある。',emoji:'📣',bg:'from-orange-800 to-red-900'},
+  {id:25,cat:'courage',tone:'strong',text:'挑戦こそが私の生き方だ。',sub:'やらない後悔よりやった後悔。',emoji:'🌋',bg:'from-red-900 to-orange-900'},
+  // 勇気 × ユーモア
+  {id:26,cat:'courage',tone:'humor',text:'最悪の場合、笑い話になる。',sub:'それはそれで価値がある。',emoji:'😂',bg:'from-yellow-800 to-orange-900'},
+  {id:27,cat:'courage',tone:'humor',text:'失敗のプロになる途中だ。',sub:'名人はたくさん失敗した人のことだ。',emoji:'🎯',bg:'from-purple-800 to-pink-900'},
+  // 感謝 × 穏やか
+  {id:28,cat:'gratitude',tone:'calm',text:'今日の小さな幸せに気づく。',sub:'暖かいお茶、太陽の光、笑顔。',emoji:'☕',bg:'from-amber-800 to-yellow-900'},
+  {id:29,cat:'gratitude',tone:'calm',text:'私を支えてくれる人に感謝する。',sub:'一人ではないことの豊かさ。',emoji:'🤲',bg:'from-teal-800 to-green-900'},
+  {id:30,cat:'gratitude',tone:'calm',text:'今日生きていることに感謝する。',sub:'それだけで奇跡の連続だ。',emoji:'💚',bg:'from-green-800 to-emerald-900'},
+  {id:31,cat:'gratitude',tone:'calm',text:'自分の体に感謝する。',sub:'毎日一生懸命動いてくれている。',emoji:'🧘',bg:'from-blue-800 to-teal-900'},
+  {id:32,cat:'gratitude',tone:'calm',text:'過去の経験すべてに感謝する。',sub:'辛い時期も私を形づくった。',emoji:'📖',bg:'from-indigo-800 to-purple-900'},
+  {id:33,cat:'gratitude',tone:'calm',text:'自然の美しさに感謝する。',sub:'空、木、風 — すべてが贈り物。',emoji:'🌳',bg:'from-green-800 to-lime-900'},
+  {id:34,cat:'gratitude',tone:'calm',text:'今日の食事に感謝する。',sub:'地球と人の営みが届けてくれた。',emoji:'🌾',bg:'from-yellow-800 to-green-900'},
+  {id:35,cat:'gratitude',tone:'calm',text:'学べる機会があることに感謝する。',sub:'知ることは人生を豊かにする。',emoji:'📚',bg:'from-blue-800 to-indigo-900'},
+  // 感謝 × 力強い
+  {id:36,cat:'gratitude',tone:'strong',text:'感謝は最強の魔法だ。',sub:'与えれば与えるほど、豊かになる。',emoji:'✨',bg:'from-yellow-800 to-amber-900'},
+  {id:37,cat:'gratitude',tone:'strong',text:'私には豊かさが流れ込んでくる。',sub:'感謝の扉を開けると、恵みが入る。',emoji:'🌟',bg:'from-gold-800 to-orange-900'},
+  // 感謝 × ユーモア
+  {id:38,cat:'gratitude',tone:'humor',text:'コーヒーがあれば大丈夫。',sub:'今日も一杯から始まる奇跡。',emoji:'☕',bg:'from-amber-900 to-brown-900'},
+  {id:39,cat:'gratitude',tone:'humor',text:'失敗してくれた昨日の私に感謝。',sub:'おかげで今日の私は賢くなった。',emoji:'🎓',bg:'from-purple-800 to-indigo-900'},
+  {id:40,cat:'gratitude',tone:'humor',text:'月曜日にも感謝する（頑張って）。',sub:'週の始まりは可能性の始まりだ。',emoji:'📅',bg:'from-blue-900 to-gray-900'},
+  // 成長 × 穏やか
+  {id:41,cat:'growth',tone:'calm',text:'私は毎日少しずつ成長している。',sub:'昨日よりも今日、今日よりも明日。',emoji:'🌱',bg:'from-green-800 to-teal-900'},
+  {id:42,cat:'growth',tone:'calm',text:'変化は怖いが、成長に必要だ。',sub:'蝶になるには繭から出なければならない。',emoji:'🦋',bg:'from-purple-800 to-blue-900'},
+  {id:43,cat:'growth',tone:'calm',text:'私は好奇心を大切にする。',sub:'学ぶ喜びを失わないように。',emoji:'🔍',bg:'from-cyan-800 to-blue-900'},
+  {id:44,cat:'growth',tone:'calm',text:'失敗は学習の一部だ。',sub:'正しいやり方を一つ減らした。',emoji:'💡',bg:'from-yellow-800 to-orange-900'},
+  {id:45,cat:'growth',tone:'calm',text:'今日の種が明日の花になる。',sub:'今日の行動が未来をつくる。',emoji:'🌻',bg:'from-yellow-800 to-green-900'},
+  {id:46,cat:'growth',tone:'calm',text:'私は毎日新しい自分を発見する。',sub:'人は生涯、変化し続ける存在。',emoji:'🌊',bg:'from-blue-800 to-cyan-900'},
+  {id:47,cat:'growth',tone:'calm',text:'忍耐は最大の才能の一つだ。',sub:'ゆっくりでも確実に進んでいる。',emoji:'🐢',bg:'from-green-800 to-emerald-900'},
+  // 成長 × 力強い
+  {id:48,cat:'growth',tone:'strong',text:'私はどんな課題も乗り越えられる。',sub:'困難は能力を引き出すチャンス。',emoji:'🏔️',bg:'from-gray-800 to-blue-900'},
+  {id:49,cat:'growth',tone:'strong',text:'私の可能性は無限だ。',sub:'限界は自分が決めるもの。',emoji:'🌌',bg:'from-indigo-900 to-black'},
+  {id:50,cat:'growth',tone:'strong',text:'今日の私は最強バージョンだ。',sub:'昨日より強く、明日もさらに強く。',emoji:'💥',bg:'from-red-800 to-orange-900'},
+  {id:51,cat:'growth',tone:'strong',text:'挫折は終わりではなく、折り返し地点。',sub:'ここから再び高みへ向かう。',emoji:'⬆️',bg:'from-blue-800 to-indigo-900'},
+  // 成長 × ユーモア
+  {id:52,cat:'growth',tone:'humor',text:'まだ成長の余地があるということは良いことだ。',sub:'伸びしろしかない。',emoji:'📈',bg:'from-green-800 to-lime-900'},
+  {id:53,cat:'growth',tone:'humor',text:'昨日より0.1%成長した。',sub:'100日後には10%アップだ。',emoji:'🔢',bg:'from-blue-800 to-teal-900'},
+  {id:54,cat:'growth',tone:'humor',text:'失敗のコレクションが増えた。',sub:'成功者はみんな収集家だ。',emoji:'🎪',bg:'from-purple-800 to-pink-900'},
+  // 追加カード (55-120)
+  {id:55,cat:'self',tone:'calm',text:'私は自分に正直でいられる。',sub:'真の自己を知ることが幸福の始まり。',emoji:'🪞',bg:'from-sky-800 to-blue-900'},
+  {id:56,cat:'self',tone:'strong',text:'私は何があっても折れない。',sub:'しなやかな強さが私の中にある。',emoji:'🌊',bg:'from-teal-800 to-blue-900'},
+  {id:57,cat:'courage',tone:'calm',text:'今日も一つ、新しいことを試みる。',sub:'小さな挑戦が人生を豊かにする。',emoji:'🎲',bg:'from-violet-800 to-purple-900'},
+  {id:58,cat:'gratitude',tone:'strong',text:'私は恵まれた環境に感謝する。',sub:'今あるものへの意識が豊かさを生む。',emoji:'🏡',bg:'from-amber-800 to-orange-900'},
+  {id:59,cat:'growth',tone:'calm',text:'今日の読書が明日の知恵になる。',sub:'一冊の本が人生を変えることがある。',emoji:'📖',bg:'from-brown-800 to-amber-900'},
+  {id:60,cat:'self',tone:'humor',text:'私は絶賛・製造中だ。',sub:'完成品は存在しない。それが人間だ。',emoji:'🏗️',bg:'from-orange-800 to-yellow-900'},
+  {id:61,cat:'courage',tone:'strong',text:'決断するのは今日の私だ。',sub:'明日に先延ばしにしない。',emoji:'⚡',bg:'from-yellow-800 to-orange-900'},
+  {id:62,cat:'gratitude',tone:'calm',text:'今日の朝に感謝する。',sub:'新しい一日は新しい可能性の束。',emoji:'🌄',bg:'from-orange-800 to-pink-900'},
+  {id:63,cat:'growth',tone:'strong',text:'私は進化し続ける。',sub:'昨日と同じ自分でいるつもりはない。',emoji:'🔄',bg:'from-purple-800 to-blue-900'},
+  {id:64,cat:'self',tone:'calm',text:'私は休むことを許可する。',sub:'休息は怠惰ではなく、力を蓄えること。',emoji:'😴',bg:'from-indigo-800 to-blue-900'},
+  {id:65,cat:'courage',tone:'humor',text:'緊張するということはそれだけ本気ということだ。',sub:'緊張も才能のうちだ。',emoji:'😅',bg:'from-yellow-800 to-green-900'},
+  {id:66,cat:'gratitude',tone:'humor',text:'今日も地球が回ってくれた。',sub:'宇宙のサービスに感謝。',emoji:'🌍',bg:'from-blue-800 to-teal-900'},
+  {id:67,cat:'growth',tone:'humor',text:'昨日の自分にいいダメ出しができた。',sub:'それは成長の証だ。',emoji:'🎯',bg:'from-red-800 to-orange-900'},
+  {id:68,cat:'self',tone:'strong',text:'私は自分を守る境界線を設ける。',sub:'境界線は壁ではなく、自分を守る盾。',emoji:'🛡️',bg:'from-blue-800 to-indigo-900'},
+  {id:69,cat:'courage',tone:'calm',text:'今の場所から始められる。',sub:'完璧な準備ができるまで待たなくていい。',emoji:'🏁',bg:'from-green-800 to-lime-900'},
+  {id:70,cat:'gratitude',tone:'calm',text:'今日の出会いに感謝する。',sub:'人との縁はすべて必然。',emoji:'🤝',bg:'from-pink-800 to-rose-900'}
+];
+
+let currentCard = null;
+let isFlipped = false;
+let favorites = new Set();
+
+function getFilteredCards() {
+  const activeCats = [...document.querySelectorAll('.cat-filter:checked')].map(c => c.value);
+  const activeTones = [...document.querySelectorAll('.tone-filter:checked')].map(c => c.value);
+  return CARDS.filter(c => activeCats.includes(c.cat) && activeTones.includes(c.tone));
+}
+
+function drawCard() {
+  const pool = getFilteredCards();
+  if (!pool.length) { alert('フィルタを少なくとも1つ選択してください'); return; }
+  currentCard = pool[Math.floor(Math.random() * pool.length)];
+  isFlipped = false;
+  document.getElementById('cardFlip').classList.remove('flipped');
+
+  document.getElementById('cardEmoji').textContent = currentCard.emoji;
+  const catLabels = {self:'自己肯定',courage:'勇気',gratitude:'感謝',growth:'成長'};
+  const toneLabels = {calm:'穏やか',strong:'力強い',humor:'ユーモア'};
+  document.getElementById('cardCategory').textContent = catLabels[currentCard.cat];
+  document.getElementById('cardTone').textContent = toneLabels[currentCard.tone];
+
+  const back = document.getElementById('cardBack');
+  back.className = `card-back absolute inset-0 rounded-2xl border-2 border-pink-500 flex flex-col items-center justify-center p-6 bg-gradient-to-br ${currentCard.bg}`;
+  document.getElementById('cardText').textContent = currentCard.text;
+  document.getElementById('cardSubText').textContent = currentCard.sub;
+
+  updateFavBtn();
+  saveTodayCard();
+  saveHistory();
+}
+
+function flipCard() {
+  if (!currentCard) { drawCard(); return; }
+  isFlipped = !isFlipped;
+  document.getElementById('cardFlip').classList.toggle('flipped', isFlipped);
+}
+
+function toggleFavorite() {
+  if (!currentCard) return;
+  if (favorites.has(currentCard.id)) {
+    favorites.delete(currentCard.id);
+  } else {
+    favorites.add(currentCard.id);
+  }
+  localStorage.setItem('affFavorites', JSON.stringify([...favorites]));
+  updateFavBtn();
+  renderFavorites();
+}
+
+function updateFavBtn() {
+  const btn = document.getElementById('favBtn');
+  if (!currentCard) return;
+  if (favorites.has(currentCard.id)) {
+    btn.textContent = '❤️ お気に入り登録済み';
+    btn.className = 'heart-btn px-4 py-2 bg-pink-700 hover:bg-pink-600 rounded-lg';
+  } else {
+    btn.textContent = '♡ お気に入り';
+    btn.className = 'heart-btn px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg';
+  }
+}
+
+function saveTodayCard() {
+  if (!currentCard) return;
+  const today = new Date().toLocaleDateString('ja-JP');
+  const todayData = JSON.parse(localStorage.getItem('affToday') || '{}');
+  todayData[today] = currentCard;
+  localStorage.setItem('affToday', JSON.stringify(todayData));
+  document.getElementById('todayCard').classList.remove('hidden');
+  document.getElementById('todayText').textContent = currentCard.text;
+}
+
+function saveHistory() {
+  if (!currentCard) return;
+  const history = JSON.parse(localStorage.getItem('affHistory') || '[]');
+  history.unshift({date: new Date().toLocaleDateString('ja-JP'), text: currentCard.text, cat: currentCard.cat});
+  if (history.length > 50) history.pop();
+  localStorage.setItem('affHistory', JSON.stringify(history));
+  renderHistory();
+}
+
+function renderFavorites() {
+  const list = document.getElementById('favList');
+  document.getElementById('favCount').textContent = favorites.size;
+  list.innerHTML = '';
+  CARDS.filter(c => favorites.has(c.id)).forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'bg-gray-800 rounded p-2 text-sm border border-pink-800 cursor-pointer hover:border-pink-600';
+    div.textContent = c.text;
+    div.onclick = () => { currentCard = c; isFlipped = false; document.getElementById('cardFlip').classList.remove('flipped'); document.getElementById('cardEmoji').textContent = c.emoji; document.getElementById('cardText').textContent = c.text; document.getElementById('cardSubText').textContent = c.sub; updateFavBtn(); };
+    list.appendChild(div);
+  });
+}
+
+function renderHistory() {
+  const history = JSON.parse(localStorage.getItem('affHistory') || '[]');
+  const list = document.getElementById('historyList');
+  list.innerHTML = '';
+  history.slice(0, 20).forEach(h => {
+    const div = document.createElement('div');
+    div.className = 'bg-gray-800 rounded p-2 text-xs flex gap-2';
+    div.innerHTML = `<span class="text-gray-500 flex-shrink-0">${h.date}</span><span class="text-gray-200">${h.text}</span>`;
+    list.appendChild(div);
+  });
+}
+
+function loadSaved() {
+  favorites = new Set(JSON.parse(localStorage.getItem('affFavorites') || '[]'));
+  const today = new Date().toLocaleDateString('ja-JP');
+  const todayData = JSON.parse(localStorage.getItem('affToday') || '{}');
+  if (todayData[today]) {
+    document.getElementById('todayCard').classList.remove('hidden');
+    document.getElementById('todayText').textContent = todayData[today].text;
+  }
+  renderFavorites();
+  renderHistory();
+}
+
+loadSaved();
+</script>
+</body>
+</html>
